@@ -707,7 +707,6 @@ export default function FocusMode() {
                 </div>
 
                 <div className="dayflow-focus-break-note">
-                  <span style={{ color: `rgb(${accentRgb})` }}>+</span>
                   {breakPhase.label} for {Math.ceil(breakPhase.remaining)}s, then ease into the next phase.
                 </div>
               </div>
