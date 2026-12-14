@@ -1869,6 +1869,86 @@
   transform: translateX(130%);
 }
 
+.dayflow-focus-engine-tab.is-av {
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.04);
+}
+
+.dayflow-focus-engine-card.is-av-mode {
+  grid-template-columns: 64px minmax(0, 1fr);
+  border-color: rgba(var(--accent-rgb), 0.22);
+  background:
+    radial-gradient(circle at top left, rgba(var(--accent-rgb), 0.1), transparent 42%),
+    linear-gradient(180deg, rgba(11, 17, 26, 0.92), rgba(6, 12, 18, 0.88));
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.2), 0 0 24px rgba(var(--accent-rgb), 0.06);
+}
+
+.dayflow-focus-engine-card.is-av-mode:hover {
+  border-color: rgba(var(--accent-rgb), 0.3);
+  box-shadow: 0 14px 34px rgba(0, 0, 0, 0.24), 0 0 28px rgba(var(--accent-rgb), 0.1);
+}
+
+.dayflow-focus-engine-card.is-av-mode .dayflow-focus-engine-art {
+  background:
+    radial-gradient(circle at 32% 28%, rgba(var(--accent-rgb), 0.42), transparent 38%),
+    radial-gradient(circle at 72% 72%, rgba(var(--accent-rgb), 0.2), transparent 34%),
+    linear-gradient(135deg, #0f172a, #111827 58%, #020617);
+}
+
+.dayflow-focus-engine-card.is-av-mode .dayflow-focus-engine-art-core {
+  background: radial-gradient(circle, rgba(248, 250, 252, 0.95), rgba(var(--accent-rgb), 0.28) 46%, transparent 70%);
+}
+
+.dayflow-focus-engine-card.is-av-mode .dayflow-focus-engine-art-orbit {
+  border-color: rgba(var(--accent-rgb), 0.42);
+}
+
+.dayflow-av-player-content {
+  min-width: 0;
+}
+
+.dayflow-av-live-dot {
+  width: 6px;
+  height: 6px;
+  flex: 0 0 auto;
+  border-radius: 999px;
+  background: rgb(var(--accent-rgb));
+  box-shadow: 0 0 10px rgba(var(--accent-rgb), 0.5);
+}
+
+.dayflow-av-seek {
+  display: block;
+  width: 100%;
+  height: 4px;
+  cursor: pointer;
+}
+
+.dayflow-av-seek:disabled {
+  cursor: progress;
+  opacity: 0.45;
+}
+
+.dayflow-av-play-button {
+  display: inline-flex;
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid;
+  border-radius: 999px;
+  transition: transform 0.18s ease, box-shadow 0.18s ease;
+}
+
+.dayflow-av-play-button:hover:not(:disabled) {
+  transform: scale(1.05);
+  box-shadow: 0 0 18px rgba(var(--accent-rgb), 0.18);
+}
+
+.dayflow-av-play-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
 .dayflow-focus-engine-card.is-flow-state {
   border-color: rgba(79, 124, 255, 0.18);
   background:
@@ -1944,6 +2024,44 @@
   box-shadow: 0 0 14px rgba(79, 124, 255, 0.18);
   animation: dayflow-flow-spectrum 1.1s ease-in-out infinite alternate;
 }
+
+.dayflow-focus-engine-spectrum.dayflow-av-spectrum {
+  grid-column: 1 / -1;
+  justify-content: space-between;
+  min-height: 38px;
+  padding: 2px 3px 0;
+}
+
+.dayflow-av-spectrum span {
+  width: 5px;
+  height: var(--av-bar-height, 22px);
+  transform: scaleY(0.22);
+  transform-origin: bottom;
+  background: linear-gradient(180deg, var(--accent-soft), var(--accent));
+  box-shadow: 0 0 12px rgba(var(--accent-rgb), 0.22);
+  transition: transform 0.3s ease, opacity 0.3s ease;
+  opacity: 0.62;
+  animation: none;
+}
+
+.dayflow-av-spectrum.is-playing span {
+  animation: dayflow-av-pulse 1.05s ease-in-out infinite alternate;
+  animation-delay: calc(var(--bar-order, 0) * -0.09s);
+  opacity: 0.9;
+}
+
+.dayflow-av-spectrum span:nth-child(1) { --av-bar-height: 15px; --bar-order: 1; }
+.dayflow-av-spectrum span:nth-child(2) { --av-bar-height: 24px; --bar-order: 4; }
+.dayflow-av-spectrum span:nth-child(3) { --av-bar-height: 19px; --bar-order: 2; }
+.dayflow-av-spectrum span:nth-child(4) { --av-bar-height: 32px; --bar-order: 6; }
+.dayflow-av-spectrum span:nth-child(5) { --av-bar-height: 23px; --bar-order: 3; }
+.dayflow-av-spectrum span:nth-child(6) { --av-bar-height: 17px; --bar-order: 7; }
+.dayflow-av-spectrum span:nth-child(7) { --av-bar-height: 30px; --bar-order: 2; }
+.dayflow-av-spectrum span:nth-child(8) { --av-bar-height: 21px; --bar-order: 5; }
+.dayflow-av-spectrum span:nth-child(9) { --av-bar-height: 34px; --bar-order: 1; }
+.dayflow-av-spectrum span:nth-child(10) { --av-bar-height: 18px; --bar-order: 4; }
+.dayflow-av-spectrum span:nth-child(11) { --av-bar-height: 26px; --bar-order: 7; }
+.dayflow-av-spectrum span:nth-child(12) { --av-bar-height: 16px; --bar-order: 3; }
 
 .dayflow-focus-hero {
   position: relative;
@@ -2488,6 +2606,11 @@
 @keyframes dayflow-flow-spectrum {
   from { height: 10px; opacity: 0.45; }
   to { height: 34px; opacity: 1; }
+}
+
+@keyframes dayflow-av-pulse {
+  from { transform: scaleY(0.35); }
+  to { transform: scaleY(0.92); }
 }
 
 .dayflow-calendar-weekdays {

@@ -5,6 +5,7 @@ import { getTheme } from './themes';
 export const FOCUS_SESSION_UPDATED_EVENT = 'dayflow:focus-session-updated';
 const FOCUS_UI_STATE_KEY = 'df_focus_ui_state';
 const AUDIO_PREFS_KEY = 'df_audio_prefs';
+const AV_PLAYBACK_POSITION_KEY = 'df_av_playback_position';
 
 export interface FocusSegment {
   type: 'focus' | 'break';
@@ -31,7 +32,7 @@ export interface FocusSession {
   skippedBreakIndices: number[];
 }
 
-export type FocusAudioCategory = 'lofi' | 'rain' | 'flow';
+export type FocusAudioCategory = 'lofi' | 'av' | 'flow';
 
 export interface FocusTrack {
   src: string;
@@ -85,18 +86,11 @@ export const TRACK_CATALOG: FocusTrack[] = [
     category: 'lofi',
   },
   {
-    src: 'https://github.com/Rapidbeats/DayFlow/releases/download/v1.0/RS_Track.1.wav',
-    title: 'Storm Veil',
-    intensity: 'Low',
-    artworkSeed: 'rain-veil',
-    category: 'rain',
-  },
-  {
-    src: 'https://github.com/Rapidbeats/DayFlow/releases/download/v1.0/RS_Track.2.wav',
-    title: 'Night Rain',
-    intensity: 'Low',
-    artworkSeed: 'rain-night',
-    category: 'rain',
+    src: 'https://github.com/Rapidbeats/DayFlow/releases/download/v1.0/Avicii.The.Final.Show.mp3',
+    title: 'The Final Show',
+    intensity: 'High',
+    artworkSeed: 'av-final-show',
+    category: 'av',
   },
   {
     src: 'https://github.com/Rapidbeats/DayFlow/releases/download/v1.0/FB_1_Aloft.-.Airlines.mp3',
@@ -322,18 +316,31 @@ export const TRACK_CATALOG: FocusTrack[] = [
 ];
 
 export const LOFI_TRACK_URLS = TRACK_CATALOG.filter((track) => track.category === 'lofi').map((track) => track.src);
-export const RAIN_TRACK_URLS = TRACK_CATALOG.filter((track) => track.category === 'rain').map((track) => track.src);
+export const AV_TRACK_URLS = TRACK_CATALOG.filter((track) => track.category === 'av').map((track) => track.src);
 export const FLOW_STATE_TRACK_URLS = TRACK_CATALOG.filter((track) => track.category === 'flow')
   .sort((a, b) => (a.order || 0) - (b.order || 0))
   .map((track) => track.src);
 export const BREAK_TRACK_URLS = TRACK_CATALOG.filter((track) => track.category === 'break').map((track) => track.src);
 
 export function getAudioPrefs(): FocusAudioPrefs {
-  return readJson<FocusAudioPrefs>(AUDIO_PREFS_KEY, { enabled: true, category: 'lofi', volume: 0.6 });
+  const prefs = readJson<FocusAudioPrefs>(AUDIO_PREFS_KEY, { enabled: true, category: 'lofi', volume: 0.6 });
+  const category: string = prefs.category;
+  return category === 'rain' ? { ...prefs, category: 'av' } : prefs;
 }
 
 export function saveAudioPrefs(prefs: FocusAudioPrefs) {
   localStorage.setItem(AUDIO_PREFS_KEY, JSON.stringify(prefs));
+}
+
+export function getAvPlaybackPosition(): number {
+  const position = Number(readJson(AV_PLAYBACK_POSITION_KEY, 0));
+  return Number.isFinite(position) && position > 0 ? position : 0;
+}
+
+export function saveAvPlaybackPosition(position: number) {
+  if (Number.isFinite(position) && position >= 0) {
+    localStorage.setItem(AV_PLAYBACK_POSITION_KEY, String(position));
+  }
 }
 
 export function getTrackByUrl(url?: string | null): FocusTrack | null {
