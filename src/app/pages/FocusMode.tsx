@@ -2,6 +2,7 @@ import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useStat
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Clock3,
+  Disc3,
   Minimize2,
   Music,
   Pause,
@@ -17,6 +18,7 @@ import { loadFull } from 'tsparticles';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
   BREAK_TRACK_URLS,
+  AV_TRACK_URLS,
   clearFocusSession,
   completeFocusTask,
   createFocusSession,
@@ -26,6 +28,7 @@ import {
   formatClock,
   getActiveFocusSession,
   getAudioPrefs,
+  getAvPlaybackPosition,
   getCompletedFocusMinutes,
   getCompletedSessionMinutes,
   getNextFlowStateTrackUrl,
@@ -39,8 +42,8 @@ import {
   pauseFocusSession,
   phaseLabel,
   pickRandomTrackUrl,
-  RAIN_TRACK_URLS,
   resumeFocusSession,
+  saveAvPlaybackPosition,
   saveAudioPrefs,
   sessionSummaryLabel,
   shouldShowMidpointCue,
@@ -99,17 +102,17 @@ const FOCUS_QUOTES = [
 const PHASE_STEPS = ['Inhale', 'Hold', 'Exhale', 'Hold'] as const;
 const AUDIO_CATEGORY_LABELS: Record<FocusAudioCategory, string> = {
   lofi: 'Lofi',
-  rain: 'Rain',
+  av: 'AV',
   flow: 'Flow State',
 };
 const AUDIO_CATEGORY_TONE: Record<FocusAudioCategory, string> = {
   lofi: 'Warm drift',
-  rain: 'Atmospheric calm',
+  av: 'Long-form session',
   flow: 'Neural intensity',
 };
 const FOCUS_TRACK_LIBRARY: Record<FocusAudioCategory, string[]> = {
   lofi: LOFI_TRACK_URLS,
-  rain: RAIN_TRACK_URLS,
+  av: AV_TRACK_URLS,
   flow: FLOW_STATE_TRACK_URLS,
 };
 
@@ -127,6 +130,11 @@ export default function FocusMode() {
   const [quoteIndex] = useState(() => Math.floor(Math.random() * FOCUS_QUOTES.length));
   const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
   const [audioSpectrum, setAudioSpectrum] = useState<number[]>(Array.from({ length: 10 }, () => 0.35));
+  const [avPlayback, setAvPlayback] = useState({
+    currentTime: getAvPlaybackPosition(),
+    duration: 0,
+    status: 'paused' as 'loading' | 'ready' | 'playing' | 'paused' | 'blocked' | 'error',
+  });
   const [prefersReducedMotion, setPrefersReducedMotion] = useState(
     () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
   );
@@ -232,18 +240,55 @@ export default function FocusMode() {
       const trackUrl = getTrackUrlForPlayback(segmentType, audioPrefs.category, session!.taskId);
       const track = getTrackByUrl(trackUrl);
       const audio = new Audio(trackUrl);
-      // Flow state focus tracks advance sequentially through the playlist on end, so they
-      // shouldn't loop themselves. Every other case (lofi/rain focus tracks, and all break
-      // tracks) should just loop the current track indefinitely.
+      const isAvFocusTrack = segmentType === 'focus' && audioPrefs.category === 'av';
       const isSequencedFlowFocus = segmentType === 'focus' && audioPrefs.category === 'flow';
-      audio.loop = !isSequencedFlowFocus;
+      audio.loop = !isSequencedFlowFocus && !isAvFocusTrack;
       audio.volume = audioPrefs.volume;
       targetRef.current = audio;
       activeTrackSegmentRef.current = session!.currentSegmentIndex;
       setCurrentTrack(track);
       setAudioSpectrum(Array.from({ length: 10 }, (_, i) => 0.3 + (i % 3) * 0.18));
 
-      if (isSequencedFlowFocus) {
+      if (isAvFocusTrack) {
+        audio.dataset.dayflowAvTrack = 'true';
+        audio.preload = 'metadata';
+        setAvPlayback((playback) => ({ ...playback, status: 'loading' }));
+        let lastSavedAt = 0;
+        const persistPosition = (force = false) => {
+          const currentTime = audio.currentTime;
+          if (force || Date.now() - lastSavedAt >= 10000) {
+            saveAvPlaybackPosition(currentTime);
+            lastSavedAt = Date.now();
+          }
+        };
+        audio.onloadedmetadata = () => {
+          if (targetRef.current !== audio) return;
+          const duration = Number.isFinite(audio.duration) ? audio.duration : 0;
+          const savedPosition = getAvPlaybackPosition();
+          const alreadyAtEnd = duration > 0 && savedPosition >= duration - 1;
+          const resumeAt = Math.min(savedPosition, duration);
+          if (resumeAt > 0) audio.currentTime = resumeAt;
+          setAvPlayback({ currentTime: resumeAt, duration, status: 'ready' });
+          if (!alreadyAtEnd) {
+            void audio.play().catch(() => setAvPlayback((playback) => ({ ...playback, status: 'blocked' })));
+          }
+        };
+        audio.ontimeupdate = () => {
+          setAvPlayback((playback) => ({ ...playback, currentTime: audio.currentTime }));
+          persistPosition();
+        };
+        audio.onplay = () => setAvPlayback((playback) => ({ ...playback, status: 'playing' }));
+        audio.onpause = () => {
+          persistPosition(true);
+          setAvPlayback((playback) => ({ ...playback, status: 'paused', currentTime: audio.currentTime }));
+        };
+        audio.onwaiting = () => setAvPlayback((playback) => ({ ...playback, status: 'loading' }));
+        audio.onended = () => {
+          persistPosition(true);
+          setAvPlayback((playback) => ({ ...playback, status: 'paused', currentTime: audio.currentTime }));
+        };
+        audio.onerror = () => setAvPlayback((playback) => ({ ...playback, status: 'error' }));
+      } else if (isSequencedFlowFocus) {
         const playNextFlowTrack = () => {
           if (audioPrefs.category === 'flow' && segmentType === 'focus' && session) {
             const nextTrackUrl = getNextFlowStateTrackUrl(session.taskId);
@@ -261,7 +306,7 @@ export default function FocusMode() {
           playNextFlowTrack();
         });
       } else {
-        // Non-flow focus tracks (lofi/rain) and break tracks just loop the same track in place.
+        // Non-flow focus tracks and break tracks loop the current track in place.
         void playTrackWithFallback(audio, trackUrl, targetRef, audioPrefs.volume);
       }
       return;
@@ -326,10 +371,11 @@ export default function FocusMode() {
   }, [alertState?.visible, now, session, syncTasks]);
 
   const isFlowState = audioPrefs.category === 'flow';
+  const isAvMode = audioPrefs.category === 'av';
   const userTheme = getTheme(session?.themeId || 'emerald');
   const theme = userTheme;
   const accentRgb = theme.rgb;
-  const focusOverlayUrl = getThemeOverlayUrl(theme.id, isFlowState ? 'flow' : 'default');
+  const focusOverlayUrl = getThemeOverlayUrl(theme.id, isAvMode ? 'av' : isFlowState ? 'flow' : 'default');
   const progress = session ? getFocusProgress(session, now) : { remainingSec: 0, elapsedSec: 0, progress: 0 };
   const focusCoreIntensity = isFlowState ? 0.55 + progress.progress * 0.55 : 0.5 + progress.progress * 0.2;
   const currentSegment = session?.segments[session.currentSegmentIndex];
@@ -447,7 +493,7 @@ export default function FocusMode() {
 
   return (
     <motion.div
-      className={`dayflow-focus-shell min-h-[calc(100vh-96px)] overflow-hidden rounded-[32px] ${isFlowState ? 'is-flow-state' : ''} ${session.paused ? 'is-focus-paused' : ''}`}
+      className={`dayflow-focus-shell min-h-[calc(100vh-96px)] overflow-hidden rounded-[32px] ${isFlowState ? 'is-flow-state' : ''} ${isAvMode ? 'is-av-mode' : ''} ${session.paused ? 'is-focus-paused' : ''}`}
       initial={{ opacity: 0, filter: 'blur(10px)', scale: 0.985 }}
       animate={{ opacity: 1, filter: 'blur(0px)', scale: 1 }}
       transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -516,7 +562,7 @@ export default function FocusMode() {
         ) : (
           /* Non-flow: subtle radial glow using user accent colour */
           <motion.div
-            key="default-overlay"
+            key={isAvMode ? 'av-overlay' : 'default-overlay'}
             initial={{ opacity: 0, scale: 0.97, filter: 'blur(8px)' }}
             animate={{ opacity: 1, scale: 1, filter: 'blur(0px)' }}
             exit={{ opacity: 0, scale: 0.98, filter: 'blur(4px)' }}
@@ -527,7 +573,7 @@ export default function FocusMode() {
               className="dayflow-flow-galaxy-overlay is-default-mode"
               style={{ backgroundImage: `url("${focusOverlayUrl}")` }}
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.42 }}
+              animate={{ opacity: isAvMode ? 0.68 : 0.42 }}
               transition={{ duration: 0.8 }}
             />
             <motion.div
@@ -536,7 +582,9 @@ export default function FocusMode() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7 }}
               style={{
-                background: `linear-gradient(180deg, rgba(6,9,16,0.46) 0%, rgba(6,9,16,0.68) 52%, rgba(6,9,16,0.8) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.07) 0%, transparent 45%)`,
+                background: isAvMode
+                  ? `linear-gradient(180deg, rgba(6,9,16,0.28) 0%, rgba(6,9,16,0.48) 52%, rgba(6,9,16,0.72) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.12) 0%, transparent 55%)`
+                  : `linear-gradient(180deg, rgba(6,9,16,0.46) 0%, rgba(6,9,16,0.68) 52%, rgba(6,9,16,0.8) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.07) 0%, transparent 45%)`,
               }}
             />
             <div
@@ -980,7 +1028,7 @@ export default function FocusMode() {
               <div className="mt-4 space-y-4">
                 <div className="text-[11px] uppercase tracking-[0.16em] text-white/25">Focus Engine</div>
                 <div className="grid grid-cols-3 gap-2">
-                  {(['lofi', 'rain', 'flow'] as FocusAudioCategory[]).map((category) => (
+                  {(['lofi', 'av', 'flow'] as FocusAudioCategory[]).map((category) => (
                     <button
                       key={category}
                       type="button"
@@ -991,7 +1039,7 @@ export default function FocusMode() {
                           activeTrackSegmentRef.current = -1;
                         })
                       }
-                      className={`dayflow-focus-engine-tab rounded-[12px] px-3 py-2.5 text-[13px] font-[600] transition ${category === 'flow' ? 'is-flow' : ''}`}
+                      className={`dayflow-focus-engine-tab rounded-[12px] px-3 py-2.5 text-[13px] font-[600] transition ${category === 'flow' ? 'is-flow' : ''} ${category === 'av' ? 'is-av' : ''}`}
                       style={{
                         background:
                           audioPrefs.category === category && category === 'flow'
@@ -1021,45 +1069,134 @@ export default function FocusMode() {
                     </button>
                   ))}
                 </div>
-                <div className={`dayflow-focus-engine-card ${isFlowState ? 'is-flow-state' : ''}`}>
+                <div className={`dayflow-focus-engine-card ${isFlowState ? 'is-flow-state' : ''} ${isAvMode ? 'is-av-mode' : ''}`}>
                   <div
                     className="dayflow-focus-engine-art"
-                    data-seed={currentTrack?.artworkSeed || audioPrefs.category}
+                    data-seed={isAvMode ? 'av-final-show' : currentTrack?.artworkSeed || audioPrefs.category}
                   >
                     <div className="dayflow-focus-engine-art-core" />
                     <div className="dayflow-focus-engine-art-orbit" />
                     <div className="dayflow-focus-engine-art-label">
-                      {(currentTrack?.title || AUDIO_CATEGORY_LABELS[audioPrefs.category]).slice(0, 2).toUpperCase()}
+                      {isAvMode ? <Disc3 className="mx-auto h-5 w-5" /> : (currentTrack?.title || AUDIO_CATEGORY_LABELS[audioPrefs.category]).slice(0, 2).toUpperCase()}
                     </div>
                   </div>
-                  <div className="min-w-0">
-                    <div className="text-[11px] uppercase tracking-[0.16em] text-white/25">
-                      {AUDIO_CATEGORY_TONE[audioPrefs.category]}
-                    </div>
-                    <div className="mt-1 truncate text-[15px] font-[700] text-white">
-                      {currentTrack?.title || getTrackByUrl(focusTrackSet[0])?.title || AUDIO_CATEGORY_LABELS[audioPrefs.category]}
-                    </div>
-                    <div className="mt-1 text-[12px] text-white/45">
-                      {currentTrack?.intensity || (audioPrefs.category === 'flow' ? 'High' : 'Medium')} intensity
-                    </div>
-                  </div>
-                  <div className="dayflow-focus-engine-spectrum" aria-hidden="true">
-                    {Array.from({ length: 10 }).map((_, index) => {
-                      const sample = audioSpectrum[index] ?? 0.35;
-                      return (
-                      <span
-                        key={index}
-                        style={{
-                          animationDuration: `${0.9 + index * 0.06}s`,
-                          animationDelay: `${index * 0.08}s`,
-                          height: `${12 + sample * 28}px`,
-                          opacity: 0.42 + sample * 0.5,
+                  {isAvMode ? (
+                    <div className="dayflow-av-player-content">
+                      <div className="text-[10px] font-[700] uppercase tracking-[0.18em] text-white/35">
+                        AV mode · Long-form session
+                      </div>
+                      <div className="mt-1 truncate text-[15px] font-[700] text-white">
+                        Avicii — The Final Show
+                      </div>
+                      <div className="mt-1 flex items-center gap-2 text-[11px] text-white/45">
+                        <span className="dayflow-av-live-dot" />
+                        {avPlayback.status === 'loading'
+                          ? 'Loading audio…'
+                          : avPlayback.status === 'blocked'
+                            ? 'Playback paused — press play to resume'
+                            : avPlayback.status === 'error'
+                              ? 'Audio could not be loaded'
+                              : avPlayback.status === 'playing'
+                                ? 'Now playing'
+                                : 'Ready when you are'}
+                      </div>
+                      <input
+                        type="range"
+                        min={0}
+                        max={avPlayback.duration || 1}
+                        step={1}
+                        value={Math.min(avPlayback.currentTime, avPlayback.duration || 1)}
+                        disabled={!avPlayback.duration}
+                        aria-label="Seek through Avicii — The Final Show"
+                        className="dayflow-av-seek mt-3"
+                        style={{ accentColor: theme.accent }}
+                        onChange={(event) => {
+                          const nextTime = Number(event.target.value);
+                          const audio = focusAudioRef.current;
+                          if (!audio || !Number.isFinite(nextTime)) return;
+                          audio.currentTime = nextTime;
+                          saveAvPlaybackPosition(nextTime);
+                          setAvPlayback((playback) => ({ ...playback, currentTime: nextTime }));
                         }}
                       />
-                    )})}
-                  </div>
+                      <div className="mt-1 flex justify-between text-[10px] tabular-nums text-white/35">
+                        <span>{formatTrackTime(avPlayback.currentTime)}</span>
+                        <span>{avPlayback.duration ? `−${formatTrackTime(Math.max(0, avPlayback.duration - avPlayback.currentTime))}` : '—:—'}</span>
+                      </div>
+                      <div className="mt-3 flex items-center gap-3">
+                        <button
+                          type="button"
+                          aria-label={avPlayback.status === 'playing' ? 'Pause AV playback' : 'Play AV playback'}
+                          disabled={session.paused || showBreakUi}
+                          onClick={() => {
+                            if (!audioPrefs.enabled) {
+                              updateAudioPrefs(audioPrefs, setAudioPrefs, { enabled: true }, () => {
+                                stopTrackAudio(focusAudioRef);
+                                stopTrackAudio(breakAudioRef);
+                                activeTrackSegmentRef.current = -1;
+                              });
+                              return;
+                            }
+                            const audio = focusAudioRef.current;
+                            if (!audio) return;
+                            if (audio.paused) {
+                              if (audio.ended) audio.currentTime = 0;
+                              void audio.play().catch(() => setAvPlayback((playback) => ({ ...playback, status: 'blocked' })));
+                            } else {
+                              audio.pause();
+                            }
+                          }}
+                          className="dayflow-av-play-button"
+                          style={{ background: `rgba(${accentRgb},0.18)`, borderColor: `rgba(${accentRgb},0.38)`, color: theme.accent }}
+                        >
+                          {avPlayback.status === 'playing' ? <Pause className="h-4 w-4" /> : <Play className="ml-0.5 h-4 w-4" />}
+                        </button>
+                        <span className="text-[10px] text-white/35">
+                          {session.paused ? 'Resume your focus session to play' : showBreakUi ? 'Break audio is playing' : 'Your place is saved automatically'}
+                        </span>
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="min-w-0">
+                        <div className="text-[11px] uppercase tracking-[0.16em] text-white/25">
+                          {AUDIO_CATEGORY_TONE[audioPrefs.category]}
+                        </div>
+                        <div className="mt-1 truncate text-[15px] font-[700] text-white">
+                          {currentTrack?.title || getTrackByUrl(focusTrackSet[0])?.title || AUDIO_CATEGORY_LABELS[audioPrefs.category]}
+                        </div>
+                        <div className="mt-1 text-[12px] text-white/45">
+                          {currentTrack?.intensity || (audioPrefs.category === 'flow' ? 'High' : 'Medium')} intensity
+                        </div>
+                      </div>
+                      <div className="dayflow-focus-engine-spectrum" aria-hidden="true">
+                        {Array.from({ length: 10 }).map((_, index) => {
+                          const sample = audioSpectrum[index] ?? 0.35;
+                          return (
+                          <span
+                            key={index}
+                            style={{
+                              animationDuration: `${0.9 + index * 0.06}s`,
+                              animationDelay: `${index * 0.08}s`,
+                              height: `${12 + sample * 28}px`,
+                              opacity: 0.42 + sample * 0.5,
+                            }}
+                          />
+                        )})}
+                      </div>
+                    </>
+                  )}
+                  {isAvMode && (
+                    <div className={`dayflow-focus-engine-spectrum dayflow-av-spectrum ${avPlayback.status === 'playing' ? 'is-playing' : ''}`} aria-hidden="true">
+                      {Array.from({ length: 12 }).map((_, index) => (
+                        <span key={index} />
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <p className="text-[11px] leading-5 text-white/25">Break playlist plays automatically during recovery breaks.</p>
+                <p className="text-[11px] leading-5 text-white/25">
+                  {isAvMode ? 'Long-form playback resumes from your saved position.' : 'Break playlist plays automatically during recovery breaks.'}
+                </p>
               </div>
             )}
           </div>
@@ -1269,6 +1406,16 @@ function getTrackUrlForPlayback(segmentType: 'focus' | 'break', category: FocusA
   return pickRandomTrackUrl(FOCUS_TRACK_LIBRARY[category]);
 }
 
+function formatTrackTime(totalSeconds: number) {
+  const safeSeconds = Math.max(0, Math.floor(totalSeconds));
+  const hours = Math.floor(safeSeconds / 3600);
+  const minutes = Math.floor((safeSeconds % 3600) / 60);
+  const seconds = safeSeconds % 60;
+  return hours > 0
+    ? `${hours}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`
+    : `${minutes}:${seconds.toString().padStart(2, '0')}`;
+}
+
 async function playTrackWithFallback(
   audio: HTMLAudioElement,
   directUrl: string,
@@ -1452,7 +1599,13 @@ function stopAlarmAudio(audioRef: MutableRefObject<AudioContext | null>) {
 
 function stopTrackAudio(audioRef: MutableRefObject<HTMLAudioElement | null>) {
   if (!audioRef.current) return;
-  audioRef.current.pause();
-  audioRef.current.currentTime = 0;
+  const audio = audioRef.current;
+  if (audio.dataset.dayflowAvTrack === 'true') {
+    saveAvPlaybackPosition(audio.currentTime);
+  }
+  audio.pause();
+  if (audio.dataset.dayflowAvTrack !== 'true') {
+    audio.currentTime = 0;
+  }
   audioRef.current = null;
 }
