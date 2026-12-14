@@ -40,6 +40,7 @@ export default function FocusProgressVisual({ theme, progressPercent, paused }: 
   return (
     <div
       className={`focus-progress-visual ${paused ? 'is-paused' : ''} ${celebrating ? 'is-celebrating' : ''}`}
+      data-theme={theme.id}
       role="img"
       aria-label={`${theme.name} focus visual, ${Math.round(progress * 100)} percent complete, stage ${stageNumber} of 5`}
     >
@@ -102,12 +103,14 @@ function GrowingTree({ theme, stage }: { theme: Theme; stage: number }) {
         <circle cx="105" cy="54" r="12" fill={theme.accent} />
       </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 3)}>
-        <circle cx="91" cy="59" r="12" fill={theme.accent} />
-        <circle cx="106" cy="46" r="14" fill={theme.accentSoft} />
-        <circle cx="122" cy="56" r="14" fill={theme.accent} />
-        <circle cx="132" cy="69" r="11" fill={theme.accentSoft} />
-        <circle cx="100" cy="70" r="12" fill={theme.accentStrong} />
-        <circle cx="113" cy="64" r="15" fill={theme.accent} />
+        <g className="focus-progress-visual__canopy">
+          <circle cx="91" cy="59" r="12" fill={theme.accent} />
+          <circle cx="106" cy="46" r="14" fill={theme.accentSoft} />
+          <circle cx="122" cy="56" r="14" fill={theme.accent} />
+          <circle cx="132" cy="69" r="11" fill={theme.accentSoft} />
+          <circle cx="100" cy="70" r="12" fill={theme.accentStrong} />
+          <circle cx="113" cy="64" r="15" fill={theme.accent} />
+        </g>
       </g>
     </>
   );
@@ -119,13 +122,17 @@ function EnergyCore({ theme, stage, progress }: { theme: Theme; stage: number; p
     <>
       <circle cx="110" cy="68" r="38" fill={`rgba(${theme.rgb}, ${0.035 + progress * 0.055})`} />
       <circle cx="110" cy="68" r="26" fill="none" stroke={`rgba(${theme.rgb}, 0.18)`} strokeWidth="1" strokeDasharray="2 5" />
-      <circle cx="110" cy="68" r={radius} fill={`rgba(${theme.rgb}, ${0.2 + progress * 0.28})`} stroke={theme.accentSoft} strokeWidth="1.5" />
-      <circle cx="110" cy="68" r={radius * 0.42} fill={theme.accentSoft} opacity={0.45 + progress * 0.45} />
+      <g className="focus-progress-visual__energy-core">
+        <circle cx="110" cy="68" r={radius} fill={`rgba(${theme.rgb}, ${0.2 + progress * 0.28})`} stroke={theme.accentSoft} strokeWidth="1.5" />
+        <circle cx="110" cy="68" r={radius * 0.42} fill={theme.accentSoft} opacity={0.45 + progress * 0.45} />
+      </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 0)}>
         <circle cx="110" cy="68" r="31" fill="none" stroke={theme.accent} strokeWidth="2" />
       </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 1)}>
-        <circle cx="110" cy="68" r="43" fill="none" stroke={theme.accentSoft} strokeWidth="1.5" strokeDasharray="45 18" />
+        <g className="focus-progress-visual__energy-orbit">
+          <circle cx="110" cy="68" r="43" fill="none" stroke={theme.accentSoft} strokeWidth="1.5" strokeDasharray="45 18" />
+        </g>
         <circle cx="67" cy="68" r="3" fill={theme.accentSoft} />
         <circle cx="153" cy="68" r="3" fill={theme.accent} />
       </g>
@@ -141,13 +148,17 @@ function EnergyCore({ theme, stage, progress }: { theme: Theme; stage: number; p
 }
 
 function MountainSunrise({ theme, progress }: { theme: Theme; progress: number }) {
-  const sunY = 108 - progress * 60;
   const stage = progress * 4;
   return (
     <>
       <path d="M35 104h150" stroke="rgba(255,255,255,0.12)" strokeWidth="1" />
-      <circle cx="110" cy={sunY} r="18" fill={theme.accentSoft} opacity={0.22 + progress * 0.55} />
-      <circle cx="110" cy={sunY} r="11" fill={theme.accent} opacity={0.4 + progress * 0.5} />
+      <g
+        className="focus-progress-visual__rising-sun"
+        style={{ transform: `translateY(${-progress * 60}px)` }}
+      >
+        <circle className="focus-progress-visual__sunrise-glow" cx="110" cy="108" r="18" fill={theme.accentSoft} opacity={0.22 + progress * 0.55} />
+        <circle cx="110" cy="108" r="11" fill={theme.accent} opacity={0.4 + progress * 0.5} />
+      </g>
       <path d="m35 104 36-39 21 22 17-18 25 27 19-17 32 25z" fill={`rgba(${theme.rgb}, 0.12)`} />
       <path d="m57 104 41-47 27 31 16-14 32 30z" fill={`rgba(${theme.rgb}, 0.2)`} />
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 0)} stroke={theme.accentSoft} strokeWidth="1.5" strokeLinecap="round">
@@ -187,11 +198,13 @@ function BloomingFlower({ theme, stage }: { theme: Theme; stage: number }) {
         <ellipse cx="129" cy="56" rx="7" ry="13" transform="rotate(70 129 56)" fill={theme.accent} />
       </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 3)}>
-        <ellipse cx="110" cy="31" rx="6" ry="14" fill={theme.accent} />
-        <ellipse cx="87" cy="44" rx="6" ry="14" transform="rotate(-54 87 44)" fill={theme.accentSoft} />
-        <ellipse cx="133" cy="44" rx="6" ry="14" transform="rotate(54 133 44)" fill={theme.accentSoft} />
-        <circle cx="110" cy="50" r="5" fill={theme.accentStrong} />
-        <circle cx="108" cy="48" r="1.3" fill="#fff" opacity="0.8" />
+        <g className="focus-progress-visual__bloom-petals">
+          <ellipse cx="110" cy="31" rx="6" ry="14" fill={theme.accent} />
+          <ellipse cx="87" cy="44" rx="6" ry="14" transform="rotate(-54 87 44)" fill={theme.accentSoft} />
+          <ellipse cx="133" cy="44" rx="6" ry="14" transform="rotate(54 133 44)" fill={theme.accentSoft} />
+          <circle cx="110" cy="50" r="5" fill={theme.accentStrong} />
+          <circle cx="108" cy="48" r="1.3" fill="#fff" opacity="0.8" />
+        </g>
       </g>
     </>
   );
@@ -204,10 +217,14 @@ function PlanetFormation({ theme, stage }: { theme: Theme; stage: number }) {
       <circle cx="110" cy="67" r="8" fill={theme.accentStrong} />
       <circle cx="107" cy="64" r="2" fill={theme.accentSoft} />
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 0)}>
-        <ellipse cx="110" cy="67" rx="29" ry="10" transform="rotate(-18 110 67)" fill="none" stroke={theme.accent} strokeWidth="2" strokeDasharray="60 16" />
+        <g className="focus-progress-visual__celestial-orbit">
+          <ellipse cx="110" cy="67" rx="29" ry="10" transform="rotate(-18 110 67)" fill="none" stroke={theme.accent} strokeWidth="2" strokeDasharray="60 16" />
+        </g>
       </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 1)}>
-        <ellipse cx="110" cy="67" rx="43" ry="16" transform="rotate(22 110 67)" fill="none" stroke={theme.accentSoft} strokeWidth="1.5" strokeDasharray="70 22" />
+        <g className="focus-progress-visual__celestial-orbit focus-progress-visual__celestial-orbit--slow">
+          <ellipse cx="110" cy="67" rx="43" ry="16" transform="rotate(22 110 67)" fill="none" stroke={theme.accentSoft} strokeWidth="1.5" strokeDasharray="70 22" />
+        </g>
         <circle cx="69" cy="73" r="3" fill={theme.accent} />
         <circle cx="150" cy="59" r="2.5" fill={theme.accentSoft} />
       </g>
@@ -262,7 +279,7 @@ function Constellation({ theme, stage }: { theme: Theme; stage: number }) {
           r={index === 0 ? 1 : 1.5}
           fill="#fff"
           opacity={getLayerProgress(stage, Math.max(0, index - 1)) * 0.8}
-          className="focus-progress-visual__star"
+          className="focus-progress-visual__constellation-star"
         />
       ))}
     </>
@@ -301,13 +318,18 @@ function FloatingBloom({ theme, stage }: { theme: Theme; stage: number }) {
 }
 
 function GoldenSun({ theme, stage, progress }: { theme: Theme; stage: number; progress: number }) {
-  const sunY = 109 - progress * 65;
   return (
     <>
       <path d="M39 105h142" stroke="rgba(255,255,255,0.14)" strokeWidth="1.5" strokeLinecap="round" />
       <path d="M55 105c17-9 42-11 55-11s38 2 55 11" fill="none" stroke={`rgba(${theme.rgb}, 0.2)`} strokeWidth="1" />
-      <circle cx="110" cy={sunY} r="22" fill={`rgba(${theme.rgb}, ${0.04 + progress * 0.09})`} />
-      <circle cx="110" cy={sunY} r="13" fill={theme.accent} opacity={0.35 + progress * 0.58} />
+      <g
+        className="focus-progress-visual__rising-sun"
+        style={{ transform: `translateY(${-progress * 65}px)` }}
+      >
+        <circle className="focus-progress-visual__golden-halo" cx="110" cy="109" r={25 + progress * 18} fill="none" stroke={theme.accentSoft} strokeWidth="1" opacity={0.12 + progress * 0.18} />
+        <circle cx="110" cy="109" r="22" fill={`rgba(${theme.rgb}, ${0.04 + progress * 0.09})`} />
+        <circle cx="110" cy="109" r="13" fill={theme.accent} opacity={0.35 + progress * 0.58} />
+      </g>
       <g className="focus-progress-visual__layer" style={getLayerStyle(stage, 0)} stroke={theme.accentSoft} strokeWidth="1.5" strokeLinecap="round">
         <path d="M110 28V18m-14 15-6-8m34 8 6-8" />
       </g>

@@ -406,7 +406,7 @@ export default function FocusMode() {
 
   return (
     <motion.div
-      className={`dayflow-focus-shell min-h-[calc(100vh-96px)] overflow-hidden rounded-[32px] ${isFlowState ? 'is-flow-state' : ''}`}
+      className={`dayflow-focus-shell min-h-[calc(100vh-96px)] overflow-hidden rounded-[32px] ${isFlowState ? 'is-flow-state' : ''} ${session.paused ? 'is-focus-paused' : ''}`}
       initial={{ opacity: 0, filter: 'blur(10px)', scale: 0.985 }}
       animate={{ opacity: 1, filter: 'blur(0px)', scale: 1 }}
       transition={{ duration: 0.8, ease: [0.22, 1, 0.36, 1] }}
@@ -445,6 +445,7 @@ export default function FocusMode() {
               animate={{ opacity: 0.85 }}
               transition={{ duration: 1.1, delay: 0.3 }}
             />
+            <div className="dayflow-focus-background-shade" />
             <motion.div className="dayflow-flow-gridfade" initial={{ opacity: 0 }} animate={{ opacity: 0.24 }} transition={{ duration: 0.9, delay: 0.48 }} />
             <ParticlesProvider init={initParticles}>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.85, delay: 0.55 }}>
@@ -493,8 +494,12 @@ export default function FocusMode() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7 }}
               style={{
-                background: `radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.18) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.09) 0%, transparent 45%)`,
+                background: `linear-gradient(180deg, rgba(6,9,16,0.42) 0%, rgba(6,9,16,0.66) 52%, rgba(6,9,16,0.78) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.07) 0%, transparent 45%)`,
               }}
+            />
+            <div
+              className="dayflow-focus-ambient-light"
+              style={{ background: `radial-gradient(ellipse at 68% 34%, rgba(${accentRgb}, 0.075), transparent 58%)` }}
             />
           </motion.div>
         )}
@@ -665,21 +670,21 @@ export default function FocusMode() {
 
               <div
                 className="relative flex items-center justify-center"
-                style={{ width: 'min(100%, 320px)', aspectRatio: '1 / 1' }}
+                style={{ width: 'min(100%, 280px)', aspectRatio: '1 / 1' }}
               >
                 <svg
                   viewBox="0 0 320 320"
                   className="absolute inset-0 h-full w-full -rotate-90"
                   aria-hidden="true"
                 >
-                  <circle cx="160" cy="160" r={RING_R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="6" />
+                  <circle cx="160" cy="160" r={RING_R} fill="none" stroke="rgba(255,255,255,0.07)" strokeWidth="4.5" />
                   <circle
                     cx="160"
                     cy="160"
                     r={RING_R}
                     fill="none"
                     stroke={`rgb(${accentRgb})`}
-                    strokeWidth="6"
+                    strokeWidth="4.5"
                     strokeLinecap="round"
                     strokeDasharray={RING_CIRCUM}
                     strokeDashoffset={ringOffset}
@@ -780,7 +785,7 @@ export default function FocusMode() {
         </motion.section>
 
         <motion.aside className="flex flex-col gap-4" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.46 }}>
-          <div className={`rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
+          <div className={`dayflow-focus-glass-panel rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
             <div className="text-[11px] font-[700] uppercase tracking-[0.2em] text-white/30">Session Status</div>
             <div className="mt-2 text-[28px] font-[800] tracking-[-0.04em] text-white">{Math.max(Math.ceil(remainingRuntimeMinutes), 0)}m remaining</div>
             <div className="mt-1 text-[13px] text-white/40">
@@ -801,7 +806,7 @@ export default function FocusMode() {
             </div>
           </div>
 
-          <div className={`rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
+          <div className={`dayflow-focus-glass-panel rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
             <div className="mb-3 text-[11px] font-[700] uppercase tracking-[0.2em] text-white/30">Controls</div>
             <div className="grid gap-2 sm:grid-cols-2">
               <button
@@ -881,7 +886,7 @@ export default function FocusMode() {
             </div>
           </div>
 
-          <div className={`rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
+          <div className={`dayflow-focus-glass-panel rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
             <div className="flex items-center justify-between">
               <div className="text-[11px] font-[700] uppercase tracking-[0.2em] text-white/30">Focus Engine</div>
               <button

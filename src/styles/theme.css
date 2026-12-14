@@ -1533,14 +1533,38 @@
   animation: dayflow-flow-particle 14s linear infinite;
 }
 
+.dayflow-focus-background-shade {
+  position: absolute;
+  inset: 0;
+  background:
+    linear-gradient(180deg, rgba(5, 8, 16, 0.3) 0%, rgba(5, 8, 16, 0.58) 48%, rgba(5, 8, 16, 0.76) 100%),
+    radial-gradient(ellipse at 50% 34%, rgba(5, 8, 16, 0.04), rgba(5, 8, 16, 0.24) 78%);
+}
+
+.dayflow-focus-ambient-light {
+  position: absolute;
+  inset: -12%;
+  opacity: 0.55;
+  animation: focus-ambient-drift 28s ease-in-out infinite alternate;
+}
+
+.dayflow-focus-glass-panel {
+  border-color: rgba(255, 255, 255, 0.09);
+  background: rgba(8, 12, 20, 0.44);
+  backdrop-filter: blur(12px);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.025),
+    0 14px 30px rgba(0, 0, 0, 0.18);
+}
+
 .dayflow-focus-shell.is-flow-state .rounded-\[20px\],
 .dayflow-focus-shell.is-flow-state .rounded-\[24px\] {
-  backdrop-filter: blur(20px) saturate(1.4);
-  background: rgba(4, 8, 20, 0.32) !important;
-  border-color: rgba(255, 255, 255, 0.08) !important;
+  backdrop-filter: blur(14px) saturate(1.2);
+  background: rgba(4, 8, 20, 0.48) !important;
+  border-color: rgba(255, 255, 255, 0.1) !important;
   box-shadow:
-    inset 0 1px 0 rgba(255, 255, 255, 0.05),
-    0 18px 36px rgba(2, 6, 23, 0.18);
+    inset 0 1px 0 rgba(255, 255, 255, 0.035),
+    0 14px 30px rgba(2, 6, 23, 0.2);
 }
 
 .dayflow-focus-glow-card {
@@ -1701,7 +1725,7 @@
   position: relative;
   z-index: 1;
   display: flex;
-  width: min(100%, 240px);
+  width: min(100%, 360px);
   flex-direction: column;
   align-items: center;
   margin: 0 auto;
@@ -1710,18 +1734,76 @@
 
 .focus-progress-visual__art {
   display: block;
-  width: 220px;
+  width: 350px;
   max-width: 100%;
-  height: 132px;
+  height: auto;
   overflow: visible;
+}
+
+.focus-progress-visual__rising-sun {
+  transition: transform 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 .focus-progress-visual__layer {
   transform-box: fill-box;
   transform-origin: center;
   transition:
-    opacity 0.75s ease,
-    transform 0.85s cubic-bezier(0.2, 0.7, 0.2, 1);
+    opacity 1s ease,
+    transform 1.1s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.focus-progress-visual__canopy,
+.focus-progress-visual__bloom-petals,
+.focus-progress-visual__energy-core,
+.focus-progress-visual__energy-orbit,
+.focus-progress-visual__rising-sun,
+.focus-progress-visual__sunrise-glow,
+.focus-progress-visual__celestial-orbit,
+.focus-progress-visual__constellation-star,
+.focus-progress-visual__golden-halo {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+.focus-progress-visual[data-theme='emerald'] .focus-progress-visual__canopy {
+  animation: focus-progress-sway 5.2s ease-in-out infinite alternate;
+}
+
+.focus-progress-visual[data-theme='amber'] .focus-progress-visual__energy-core {
+  animation: focus-progress-charge 4.2s ease-in-out infinite;
+}
+
+.focus-progress-visual[data-theme='amber'] .focus-progress-visual__energy-orbit {
+  animation: focus-progress-rotate 32s linear infinite;
+}
+
+.focus-progress-visual[data-theme='sunset'] .focus-progress-visual__sunrise-glow {
+  animation: focus-progress-sun-glow 5s ease-in-out infinite alternate;
+}
+
+.focus-progress-visual[data-theme='rose'] .focus-progress-visual__bloom-petals {
+  animation: focus-progress-bloom-sway 6s ease-in-out infinite alternate;
+}
+
+.focus-progress-visual[data-theme='violet'] .focus-progress-visual__celestial-orbit {
+  animation: focus-progress-rotate 36s linear infinite;
+}
+
+.focus-progress-visual[data-theme='violet'] .focus-progress-visual__celestial-orbit--slow {
+  animation-direction: reverse;
+  animation-duration: 48s;
+}
+
+.focus-progress-visual[data-theme='cyan'] .focus-progress-visual__constellation-star:nth-of-type(even) {
+  animation: focus-progress-star-twinkle 3.8s ease-in-out infinite alternate;
+}
+
+.focus-progress-visual[data-theme='cyan'] .focus-progress-visual__constellation-star:nth-of-type(odd) {
+  animation: focus-progress-star-twinkle 4.6s ease-in-out -1.7s infinite alternate;
+}
+
+.focus-progress-visual[data-theme='gold'] .focus-progress-visual__golden-halo {
+  animation: focus-progress-halo 5s ease-in-out infinite alternate;
 }
 
 .focus-progress-visual__caption {
@@ -1770,6 +1852,58 @@
   animation-play-state: paused;
 }
 
+.dayflow-focus-shell.is-focus-paused .dayflow-flow-nebula,
+.dayflow-focus-shell.is-focus-paused .dayflow-flow-aurora,
+.dayflow-focus-shell.is-focus-paused .dayflow-flow-particle,
+.dayflow-focus-shell.is-focus-paused .dayflow-focus-ambient-light,
+.dayflow-focus-shell.is-focus-paused .dayflow-focus-core-glow::after,
+.dayflow-focus-shell.is-focus-paused .dayflow-focus-orbit-shell,
+.dayflow-focus-shell.is-focus-paused .dayflow-focus-engine-art-orbit,
+.dayflow-focus-shell.is-focus-paused .dayflow-focus-engine-spectrum span,
+.dayflow-focus-shell.is-focus-paused .focus-progress-visual *,
+.dayflow-focus-shell.is-focus-paused .focus-progress-visual {
+  animation-play-state: paused !important;
+}
+
+@keyframes focus-ambient-drift {
+  from { transform: translate3d(-1.5%, -1%, 0) scale(1); }
+  to { transform: translate3d(1.5%, 1%, 0) scale(1.04); }
+}
+
+@keyframes focus-progress-sway {
+  from { transform: rotate(-1.4deg) translateX(-1px); }
+  to { transform: rotate(1.4deg) translateX(1px); }
+}
+
+@keyframes focus-progress-charge {
+  0%, 100% { transform: scale(0.98); }
+  50% { transform: scale(1.04); }
+}
+
+@keyframes focus-progress-rotate {
+  to { transform: rotate(360deg); }
+}
+
+@keyframes focus-progress-sun-glow {
+  from { transform: scale(0.96); opacity: 0.45; }
+  to { transform: scale(1.08); opacity: 0.85; }
+}
+
+@keyframes focus-progress-bloom-sway {
+  from { transform: rotate(-1.2deg); }
+  to { transform: rotate(1.2deg); }
+}
+
+@keyframes focus-progress-star-twinkle {
+  from { transform: scale(0.85); }
+  to { transform: scale(1.2); }
+}
+
+@keyframes focus-progress-halo {
+  from { transform: scale(0.99); }
+  to { transform: scale(1.035); }
+}
+
 @keyframes focus-progress-celebrate {
   0% { opacity: 0; transform: scale(0.55); }
   35% { opacity: 1; transform: scale(1.12); }
@@ -1782,12 +1916,33 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .focus-progress-visual__layer {
+  .focus-progress-visual__layer,
+  .focus-progress-visual__rising-sun,
+  .dayflow-focus-ambient-light {
     transition: none;
+    animation: none;
   }
 
+  .focus-progress-visual__canopy,
+  .focus-progress-visual__bloom-petals,
+  .focus-progress-visual__energy-core,
+  .focus-progress-visual__energy-orbit,
+  .focus-progress-visual__sunrise-glow,
+  .focus-progress-visual__celestial-orbit,
+  .focus-progress-visual__constellation-star,
+  .focus-progress-visual__golden-halo,
   .focus-progress-visual__floating-petal,
   .focus-progress-visual.is-celebrating .focus-progress-visual__celebration {
+    animation: none;
+  }
+
+  .dayflow-focus-shell .dayflow-flow-nebula,
+  .dayflow-focus-shell .dayflow-flow-aurora,
+  .dayflow-focus-shell .dayflow-flow-particle,
+  .dayflow-focus-shell .dayflow-focus-core-glow::after,
+  .dayflow-focus-shell .dayflow-focus-orbit-shell,
+  .dayflow-focus-shell .dayflow-focus-engine-art-orbit,
+  .dayflow-focus-shell .dayflow-focus-engine-spectrum span {
     animation: none;
   }
 }
