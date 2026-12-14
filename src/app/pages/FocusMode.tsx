@@ -570,12 +570,21 @@ export default function FocusMode() {
             style={{ position: 'absolute', inset: 0 }}
           >
             <motion.div
-              className="dayflow-flow-galaxy-overlay is-default-mode"
+              className={`dayflow-flow-galaxy-overlay is-default-mode ${isAvMode ? 'dayflow-av-desktop-overlay' : ''}`}
               style={{ backgroundImage: `url("${focusOverlayUrl}")` }}
               initial={{ opacity: 0 }}
               animate={{ opacity: isAvMode ? 0.68 : 0.42 }}
               transition={{ duration: 0.8 }}
             />
+            {isAvMode && (
+              <motion.div
+                className="dayflow-flow-galaxy-overlay dayflow-av-mobile-overlay"
+                style={{ backgroundImage: `url("${getThemeOverlayUrl(theme.id, 'av-mobile')}")` }}
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 0.68 }}
+                transition={{ duration: 0.8 }}
+              />
+            )}
             <motion.div
               className="pointer-events-none absolute inset-0"
               initial={{ opacity: 0 }}

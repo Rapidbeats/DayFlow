@@ -103,8 +103,11 @@ export function getTheme(id: string): Theme {
   return THEMES.find((theme) => theme.id === resolvedId) || THEMES[0];
 }
 
-export function getThemeOverlayUrl(themeId: string, mode: 'default' | 'flow' | 'av') {
+export function getThemeOverlayUrl(themeId: string, mode: 'default' | 'flow' | 'av' | 'av-mobile') {
   const theme = getTheme(themeId);
+  if (mode === 'av-mobile') {
+    return `/${theme.assetName}_Avicii_Android.png`;
+  }
   if (mode === 'av') {
     const assetName = theme.id === 'cyan' ? 'Cyan_ Avicii.png' : `${theme.assetName}_Avicii.png`;
     return `/${encodeURI(assetName)}`;

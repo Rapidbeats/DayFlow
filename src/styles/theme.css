@@ -1756,6 +1756,10 @@
   mix-blend-mode: normal;
 }
 
+.dayflow-av-mobile-overlay {
+  display: none;
+}
+
 .dayflow-flow-particles-canvas {
   inset: 0;
   opacity: 0.72;
@@ -3004,6 +3008,17 @@
 }
 
 @media (max-width: 640px) {
+  .dayflow-focus-shell.is-av-mode .dayflow-av-desktop-overlay {
+    display: none;
+  }
+
+  .dayflow-focus-shell.is-av-mode .dayflow-av-mobile-overlay {
+    display: block;
+    inset: 0;
+    background-position: center top;
+    background-size: 100% auto;
+  }
+
   .dayflow-app-shell {
     padding: 16px 10px 108px;
   }
