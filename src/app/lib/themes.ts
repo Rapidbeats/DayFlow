@@ -106,7 +106,8 @@ export function getTheme(id: string): Theme {
 export function getThemeOverlayUrl(themeId: string, mode: 'default' | 'flow' | 'av') {
   const theme = getTheme(themeId);
   if (mode === 'av') {
-    return `/${theme.assetName}_Avicii.png`;
+    const assetName = theme.id === 'cyan' ? 'Cyan_ Avicii.png' : `${theme.assetName}_Avicii.png`;
+    return `/${encodeURI(assetName)}`;
   }
   const prefix = mode === 'flow' ? 'Flowstate' : 'Theme';
   return `/${prefix}_${theme.assetName}.png`;
