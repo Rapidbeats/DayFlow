@@ -8,6 +8,7 @@ import Settings from './pages/Settings';
 import AuthPage from './pages/AuthPage';
 import DailyReflection from './pages/DailyReflection';
 import FocusMode from './pages/FocusMode';
+import Workout from './pages/Workout';
 
 export const router = createBrowserRouter([
   {
@@ -17,6 +18,7 @@ export const router = createBrowserRouter([
       { index: true, Component: Dashboard },
       { path: 'schedule', Component: Schedule },
       { path: 'tasks', Component: Tasks },
+      { path: 'workout', Component: Workout },
       { path: 'settings', Component: Settings },
       { path: 'reflection', Component: DailyReflection },
       { path: 'focus', Component: FocusMode },

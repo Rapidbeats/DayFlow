@@ -38,6 +38,16 @@ const NAV_ITEMS = [
     ),
   },
   {
+    to: '/workout',
+    label: 'Workout',
+    icon: (
+      <>
+        <path d="m6.5 6.5 11 11M5 9l4-4M15 19l4-4M3 7l4-4M17 21l4-4" />
+        <path d="m3 17 4 4M17 3l4 4" />
+      </>
+    ),
+  },
+  {
     to: '/settings',
     label: 'Settings',
     icon: (
