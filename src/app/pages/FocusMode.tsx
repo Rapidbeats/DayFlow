@@ -1,4 +1,4 @@
-import { type MutableRefObject, useEffect, useMemo, useRef, useState } from 'react';
+import { type MutableRefObject, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion } from 'motion/react';
 import {
   Clock3,
@@ -12,7 +12,7 @@ import {
   VolumeX,
   X,
 } from 'lucide-react';
-import Particles, { ParticlesProvider } from '@tsparticles/react';
+import Particles, { ParticlesProvider, type IParticlesProps } from '@tsparticles/react';
 import { loadFull } from 'tsparticles';
 import { useNavigate, useSearchParams } from 'react-router';
 import {
@@ -61,6 +61,22 @@ type AlertState =
   | { type: 'phase-end'; visible: boolean; title: string; message: string }
   | { type: 'complete'; visible: boolean; title: string; message: string }
   | null;
+
+type ParticleContainer = Parameters<NonNullable<IParticlesProps['particlesLoaded']>>[0];
+
+function getFocusSegmentBackground(state: string, accentRgb: string) {
+  const [startOpacity, endOpacity] =
+    state === 'current-focus' ? [0.56, 0.38] : state === 'done' ? [0.32, 0.2] : [0.14, 0.08];
+  return {
+    background: `linear-gradient(90deg, rgba(${accentRgb}, ${startOpacity}), rgba(${accentRgb}, ${endOpacity}))`,
+    boxShadow:
+      state === 'done'
+        ? `inset 0 0 0 1px rgba(${accentRgb}, 0.18)`
+        : state === 'current-focus'
+          ? 'inset 0 1px 0 rgba(255,255,255,0.1)'
+          : undefined,
+  };
+}
 
 const BREAK_TIPS = [
   'Hydrate for better performance.',
@@ -111,6 +127,9 @@ export default function FocusMode() {
   const [quoteIndex] = useState(() => Math.floor(Math.random() * FOCUS_QUOTES.length));
   const [currentTrack, setCurrentTrack] = useState<FocusTrack | null>(null);
   const [audioSpectrum, setAudioSpectrum] = useState<number[]>(Array.from({ length: 10 }, () => 0.35));
+  const [prefersReducedMotion, setPrefersReducedMotion] = useState(
+    () => typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+  );
 
   const { syncTasks, refreshTasks } = useAuth();
   const alarmCtxRef = useRef<AudioContext | null>(null);
@@ -121,6 +140,14 @@ export default function FocusMode() {
   const trackAnalyserRef = useRef<AnalyserNode | null>(null);
   const trackSourceRef = useRef<MediaElementAudioSourceNode | null>(null);
   const spectrumFrameRef = useRef<number | null>(null);
+  const particleContainerRef = useRef<ParticleContainer | undefined>(undefined);
+
+  const handleParticlesLoaded = useCallback((container?: ParticleContainer) => {
+    particleContainerRef.current = container;
+    if (!container) return;
+    if (session?.paused) container.pause();
+    else container.play();
+  }, [session?.paused]);
 
   useEffect(() => {
     void refreshTasks().then(() => {
@@ -158,6 +185,20 @@ export default function FocusMode() {
     const interval = window.setInterval(() => setNow(Date.now()), 1000);
     return () => window.clearInterval(interval);
   }, []);
+
+  useEffect(() => {
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const updatePreference = () => setPrefersReducedMotion(mediaQuery.matches);
+    mediaQuery.addEventListener('change', updatePreference);
+    return () => mediaQuery.removeEventListener('change', updatePreference);
+  }, []);
+
+  useEffect(() => {
+    const container = particleContainerRef.current;
+    if (!container || container.destroyed) return;
+    if (session?.paused) container.pause();
+    else container.play();
+  }, [session?.paused]);
 
   useEffect(() => {
     return () => {
@@ -316,13 +357,13 @@ export default function FocusMode() {
   const statusItems = [
     { label: 'Completed today', value: `${cycleBars.filter((bar) => bar.focusState === 'done').length} / ${cycleBars.length} blocks` },
     { label: 'Focus time', value: `${Math.round(completedFocusMinutes)}m done` },
-    { label: 'Remaining', value: `${Math.max(Math.ceil(remainingFocusMinutes), 0)}m focus` },
+    { label: 'Focus remaining', value: `${Math.max(Math.ceil(remainingFocusMinutes), 0)}m` },
     { label: 'Session', value: showBreakUi ? 'On break' : session?.paused ? 'Paused' : 'Active' },
   ];
   const focusTrackSet = FOCUS_TRACK_LIBRARY[audioPrefs.category];
   const ambientParticles = useMemo(
     () =>
-      Array.from({ length: 18 }).map((_, index) => ({
+      Array.from({ length: 10 }).map((_, index) => ({
         id: index,
         size: 2 + (index % 4),
         left: `${(index * 13) % 100}%`,
@@ -335,12 +376,12 @@ export default function FocusMode() {
   const particleOptions = useMemo(
     () => ({
       fullScreen: { enable: false },
-      fpsLimit: 60,
+      fpsLimit: 30,
       background: { color: { value: 'transparent' } },
       particles: {
         color: { value: ['#F8FAFC', theme.accent, theme.accentSoft] },
         move: {
-          enable: true,
+          enable: !prefersReducedMotion,
           direction: 'none' as const,
           outModes: { default: 'out' as const },
           random: true,
@@ -349,20 +390,20 @@ export default function FocusMode() {
         },
         number: {
           density: { enable: true, width: 1200, height: 800 },
-          value: 28,
+          value: 14,
         },
         opacity: {
           value: { min: 0.04, max: 0.18 },
-          animation: { enable: true, speed: 0.25, minimumValue: 0.03, sync: false },
+          animation: { enable: !prefersReducedMotion, speed: 0.25, minimumValue: 0.03, sync: false },
         },
         shape: { type: 'circle' as const },
         size: {
           value: { min: 1, max: 3 },
-          animation: { enable: true, speed: 1, minimumValue: 0.8, sync: false },
+          animation: { enable: !prefersReducedMotion, speed: 1, minimumValue: 0.8, sync: false },
         },
         twinkle: {
           particles: {
-            enable: true,
+            enable: !prefersReducedMotion,
             color: { value: '#F8FAFC' },
             frequency: 0.015,
             opacity: 0.4,
@@ -371,7 +412,7 @@ export default function FocusMode() {
       },
       detectRetina: true,
     }),
-    [theme.accent, theme.accentSoft]
+    [prefersReducedMotion, theme.accent, theme.accentSoft]
   );
   const initParticles = useMemo(
     () => async (engine: Parameters<typeof loadFull>[0]) => {
@@ -450,9 +491,10 @@ export default function FocusMode() {
             <ParticlesProvider init={initParticles}>
               <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.85, delay: 0.55 }}>
                 <Particles
-                id="dayflow-focus-particles"
-                className="dayflow-flow-particles-canvas"
-                options={particleOptions}
+                  id="dayflow-focus-particles"
+                  className="dayflow-flow-particles-canvas"
+                  options={particleOptions}
+                  particlesLoaded={handleParticlesLoaded}
                 />
               </motion.div>
             </ParticlesProvider>
@@ -494,7 +536,7 @@ export default function FocusMode() {
               animate={{ opacity: 1 }}
               transition={{ duration: 0.7 }}
               style={{
-                background: `linear-gradient(180deg, rgba(6,9,16,0.42) 0%, rgba(6,9,16,0.66) 52%, rgba(6,9,16,0.78) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.07) 0%, transparent 45%)`,
+                background: `linear-gradient(180deg, rgba(6,9,16,0.46) 0%, rgba(6,9,16,0.68) 52%, rgba(6,9,16,0.8) 100%), radial-gradient(ellipse at 70% 0%, rgba(${accentRgb}, 0.16) 0%, transparent 55%), radial-gradient(ellipse at 20% 100%, rgba(${accentRgb}, 0.07) 0%, transparent 45%)`,
               }}
             />
             <div
@@ -552,7 +594,7 @@ export default function FocusMode() {
         <div className="mb-3 flex items-center justify-between">
           <span className="text-[11px] font-[700] uppercase tracking-[0.2em] text-white/30">Progress Timeline</span>
           <span className="text-[12px] font-[600]" style={{ color: `rgb(${accentRgb})` }}>
-            {Math.max(Math.ceil(remainingRuntimeMinutes), 0)}m left
+            {Math.max(Math.ceil(remainingRuntimeMinutes), 0)}m session time left
           </span>
         </div>
         <div className="dayflow-focus-cycle-grid">
@@ -581,7 +623,13 @@ export default function FocusMode() {
                   </span>
                 </div>
                 <div className="dayflow-focus-cycle-track">
-                  <div className={`dayflow-focus-cycle-segment focus ${bar.focusState}`} style={{ flex: `${bar.focusMinutes} 1 0%` }}>
+                  <div
+                    className={`dayflow-focus-cycle-segment focus ${bar.focusState}`}
+                    style={{
+                      flex: `${bar.focusMinutes} 1 0%`,
+                      ...getFocusSegmentBackground(bar.focusState, accentRgb),
+                    }}
+                  >
                     <span>Focus</span>
                   </div>
                   {bar.breakMinutes > 0 && (
@@ -787,9 +835,10 @@ export default function FocusMode() {
         <motion.aside className="flex flex-col gap-4" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.46 }}>
           <div className={`dayflow-focus-glass-panel rounded-[20px] border border-white/10 bg-white/[0.03] p-5 ${isFlowState ? 'dayflow-focus-glow-card' : ''}`}>
             <div className="text-[11px] font-[700] uppercase tracking-[0.2em] text-white/30">Session Status</div>
-            <div className="mt-2 text-[28px] font-[800] tracking-[-0.04em] text-white">{Math.max(Math.ceil(remainingRuntimeMinutes), 0)}m remaining</div>
+            <div className="mt-2 text-[12px] font-[600] uppercase tracking-[0.08em] text-white/45">Session time remaining</div>
+            <div className="mt-1 text-[28px] font-[800] tracking-[-0.04em] text-white">{Math.max(Math.ceil(remainingRuntimeMinutes), 0)}m</div>
             <div className="mt-1 text-[13px] text-white/40">
-              {Math.round(totalFocusMinutes)}m focus - {Math.round(totalBreakMinutes)}m breaks - {Math.round(totalSessionMinutes)}m total
+              of {Math.round(totalSessionMinutes)}m total · {Math.round(totalFocusMinutes)}m focus + {Math.round(totalBreakMinutes)}m breaks
             </div>
             <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/8">
               <div
@@ -800,9 +849,10 @@ export default function FocusMode() {
                 }}
               />
             </div>
-            <div className="mt-3 inline-flex items-center gap-2 text-[12px] text-white/35">
+            <div className="mt-3 flex items-center gap-2 text-[12px] text-white/45">
               <Clock3 className="h-3.5 w-3.5" />
-              {Math.max(Math.ceil(remainingFocusMinutes), 0)}m of focus work remains
+              <span>Focus work remaining</span>
+              <strong className="ml-auto font-[700] text-white/75">{Math.max(Math.ceil(remainingFocusMinutes), 0)}m</strong>
             </div>
           </div>
 

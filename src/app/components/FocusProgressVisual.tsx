@@ -8,6 +8,17 @@ type FocusProgressVisualProps = {
   paused: boolean;
 };
 
+const STAGE_NAMES: Record<string, readonly string[]> = {
+  emerald: ['Seed', 'Sprout', 'Sapling', 'Growing tree', 'Mature tree'],
+  amber: ['Dormant core', 'Igniting', 'Charging', 'Energized', 'Fully charged'],
+  sunset: ['First light', 'Dawn', 'Sunrise', 'Daybreak', 'Full daylight'],
+  rose: ['Bud', 'Petals unfurl', 'Opening', 'Blooming', 'Full bloom'],
+  violet: ['Cosmic dust', 'Forming core', 'First orbit', 'New planet', 'Stable orbit'],
+  cyan: ['First star', 'Connecting', 'Pattern forming', 'Constellation', 'Stars aligned'],
+  blossom: ['Bud', 'Petals forming', 'Bloom opening', 'Petals floating', 'Bloom in motion'],
+  gold: ['At the horizon', 'Rising', 'Golden glow', 'Radiant halo', 'Full golden sun'],
+};
+
 function getLayerProgress(stage: number, layer: number) {
   return Math.min(1, Math.max(0, stage - layer));
 }
@@ -28,6 +39,7 @@ export default function FocusProgressVisual({ theme, progressPercent, paused }: 
   const progress = Math.min(1, Math.max(0, progressPercent / 100));
   const stage = progress * 4;
   const stageNumber = Math.min(5, Math.floor(stage) + 1);
+  const stageName = STAGE_NAMES[theme.id]?.[stageNumber - 1] || `Stage ${stageNumber}`;
   const previousProgress = useRef(progress);
   const [celebrating, setCelebrating] = useState(false);
 
@@ -42,7 +54,7 @@ export default function FocusProgressVisual({ theme, progressPercent, paused }: 
       className={`focus-progress-visual ${paused ? 'is-paused' : ''} ${celebrating ? 'is-celebrating' : ''}`}
       data-theme={theme.id}
       role="img"
-      aria-label={`${theme.name} focus visual, ${Math.round(progress * 100)} percent complete, stage ${stageNumber} of 5`}
+      aria-label={`${theme.name} ${stageName}, ${Math.round(progress * 100)} percent complete, stage ${stageNumber} of 5`}
     >
       <svg className="focus-progress-visual__art" viewBox="0 0 220 132" aria-hidden="true">
         <ellipse cx="110" cy="76" rx="72" ry="43" fill={`rgba(${theme.rgb}, 0.055)`} />
@@ -55,7 +67,7 @@ export default function FocusProgressVisual({ theme, progressPercent, paused }: 
         </g>
       </svg>
       <div className="focus-progress-visual__caption" aria-hidden="true">
-        <span>{theme.name} · Stage {stageNumber} of 5</span>
+        <span>{theme.name} · {stageName}</span>
         <span>{Math.round(progress * 100)}%</span>
       </div>
     </div>
