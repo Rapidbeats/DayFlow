@@ -1,5 +1,18 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Check, Clock3, Dumbbell, RotateCcw, ShieldCheck, Sparkles } from 'lucide-react';
+import {
+  Check,
+  ChevronDown,
+  Clock3,
+  Dumbbell,
+  Droplets,
+  Moon,
+  Pause,
+  Play,
+  RotateCcw,
+  ShieldCheck,
+  Sparkles,
+  Utensils,
+} from 'lucide-react';
 
 type Exercise = {
   name: string;
@@ -19,6 +32,14 @@ type WorkoutDay = {
 type WorkoutProgress = {
   weekStart: string;
   completed: Record<string, string[]>;
+  sessionSecondsByDay?: Record<string, number>;
+};
+
+type ActiveWorkout = {
+  dayIndex: number;
+  startedAt: number;
+  elapsedBeforePause: number;
+  isPaused: boolean;
 };
 
 const WORKOUTS: WorkoutDay[] = [
@@ -96,9 +117,17 @@ function isWorkoutProgress(value: unknown): value is WorkoutProgress {
   ) {
     return false;
   }
-  return Object.values(candidate.completed).every(
+  const validCompleted = Object.values(candidate.completed).every(
     (exercises) => Array.isArray(exercises) && exercises.every((exercise) => typeof exercise === 'string')
   );
+  const sessionSecondsByDay = (value as { sessionSecondsByDay?: unknown }).sessionSecondsByDay;
+  const validSessionSeconds = sessionSecondsByDay === undefined || (
+    typeof sessionSecondsByDay === 'object' &&
+    sessionSecondsByDay !== null &&
+    !Array.isArray(sessionSecondsByDay) &&
+    Object.values(sessionSecondsByDay).every((seconds) => typeof seconds === 'number' && Number.isFinite(seconds) && seconds >= 0)
+  );
+  return validCompleted && validSessionSeconds;
 }
 
 function getWeekStart(date: Date) {
@@ -123,22 +152,57 @@ function getCurrentDayIndex() {
   return (new Date().getDay() + 6) % 7;
 }
 
+function getWeekDates(weekStart: string) {
+  const [year, month, day] = weekStart.split('-').map(Number);
+  return Array.from({ length: 7 }, (_, index) => new Date(year, month - 1, day + index));
+}
+
 export default function Workout() {
   const weekStart = useMemo(() => getWeekStart(new Date()), []);
+  const weekDates = useMemo(() => getWeekDates(weekStart), [weekStart]);
   const [selectedDay, setSelectedDay] = useState(getCurrentDayIndex);
   const [progress, setProgress] = useState(() => loadProgress(weekStart));
+  const [activeWorkout, setActiveWorkout] = useState<ActiveWorkout | null>(null);
+  const [clockNow, setClockNow] = useState(Date.now());
+  const [expandedExercise, setExpandedExercise] = useState<string | null>(null);
   const workout = WORKOUTS[selectedDay];
-  const completedExercises = progress.completed[String(selectedDay)] || [];
+  const completedExercises = workout.exercises
+    .filter((exercise) => progress.completed[String(selectedDay)]?.includes(exercise.name))
+    .map((exercise) => exercise.name);
   const isRecoveryDay = workout.exercises.length === 0;
   const completedWorkouts = WORKOUTS.slice(0, 5).filter(
     (day, index) => day.exercises.every((exercise) => progress.completed[String(index)]?.includes(exercise.name))
   ).length;
   const finishedToday = !isRecoveryDay && completedExercises.length === workout.exercises.length;
-  const todayDate = new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
+  const elapsedSeconds = activeWorkout
+    ? activeWorkout.elapsedBeforePause + (activeWorkout.isPaused ? 0 : Math.floor((clockNow - activeWorkout.startedAt) / 1000))
+    : 0;
+  const totalWorkoutSeconds = Object.values(progress.sessionSecondsByDay || {}).reduce((total, seconds) => total + seconds, 0) + elapsedSeconds;
+  const totalWorkoutMinutes = Math.floor(totalWorkoutSeconds / 60);
+  const workoutTimeLabel = totalWorkoutSeconds === 0
+    ? '0 min'
+    : totalWorkoutSeconds < 60
+      ? `${totalWorkoutSeconds} sec`
+      : totalWorkoutMinutes >= 60
+        ? `${Math.floor(totalWorkoutMinutes / 60)}h ${totalWorkoutMinutes % 60}m`
+        : `${totalWorkoutMinutes} min`;
+  const chartValues = WORKOUTS.map((day, index) => (
+    day.exercises.length
+      ? (progress.completed[String(index)] || []).filter((name) => day.exercises.some((exercise) => exercise.name === name)).length / day.exercises.length
+      : 0
+  ));
+  const chartPoints = chartValues.map((value, index) => `${15 + index * 35},${70 - Math.round(value * 52)}`).join(' ');
+  const chartArea = `M 15 70 L ${chartPoints.replaceAll(' ', ' L ')} L 225 70 Z`;
 
   useEffect(() => {
     localStorage.setItem(PROGRESS_KEY, JSON.stringify(progress));
   }, [progress]);
+
+  useEffect(() => {
+    if (!activeWorkout || activeWorkout.isPaused) return;
+    const intervalId = window.setInterval(() => setClockNow(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, [activeWorkout]);
 
   const toggleExercise = (exerciseName: string) => {
     setProgress((current) => {
@@ -155,15 +219,63 @@ export default function Workout() {
 
   const resetProgress = () => {
     setProgress({ weekStart, completed: {} });
+    setActiveWorkout(null);
   };
+
+  const togglePause = () => {
+    setActiveWorkout((current) => {
+      if (!current) return current;
+      if (!current.isPaused) {
+        return {
+          ...current,
+          elapsedBeforePause: current.elapsedBeforePause + Math.floor((Date.now() - current.startedAt) / 1000),
+          isPaused: true,
+        };
+      }
+      return { ...current, startedAt: Date.now(), isPaused: false };
+    });
+    setClockNow(Date.now());
+  };
+
+  const finishWorkout = () => {
+    if (!activeWorkout) return;
+    const sessionSeconds = activeWorkout.elapsedBeforePause + (
+      activeWorkout.isPaused ? 0 : Math.floor((Date.now() - activeWorkout.startedAt) / 1000)
+    );
+    if (sessionSeconds > 0) {
+      const dayKey = String(activeWorkout.dayIndex);
+      setProgress((current) => ({
+        ...current,
+        sessionSecondsByDay: {
+          ...current.sessionSecondsByDay,
+          [dayKey]: (current.sessionSecondsByDay?.[dayKey] || 0) + sessionSeconds,
+        },
+      }));
+    }
+    setActiveWorkout(null);
+  };
+
+  const startWorkout = () => {
+    setClockNow(Date.now());
+    setActiveWorkout({
+      dayIndex: selectedDay,
+      startedAt: Date.now(),
+      elapsedBeforePause: 0,
+      isPaused: false,
+    });
+  };
+
+  const formatElapsedTime = (seconds: number) => (
+    `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`
+  );
 
   return (
     <div className="workout-page">
       <header className="workout-page-heading">
         <div>
-          <p className="dayflow-kicker">Strength training · weekly plan</p>
+          <p className="dayflow-kicker">Your weekly plan</p>
           <h1 className="dayflow-h1">Your workout</h1>
-          <p className="dayflow-body">{todayDate} <span className="workout-heading-dot">·</span> A focused 30-minute session, at your pace.</p>
+          <p className="dayflow-body">Build strength. Stay consistent.</p>
         </div>
         <div className="workout-equipment-pill"><Dumbbell size={16} /> Adjustable dumbbells</div>
       </header>
@@ -182,23 +294,27 @@ export default function Workout() {
           {WORKOUTS.map((day, index) => {
             const dayDone = index < 5 && day.exercises.every((exercise) => progress.completed[String(index)]?.includes(exercise.name));
             const isToday = index === getCurrentDayIndex();
+            const date = weekDates[index];
             return (
               <button
                 type="button"
                 aria-pressed={selectedDay === index}
+                aria-label={`${day.name}, ${date.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })}${dayDone ? ', workout complete' : ''}`}
+                disabled={Boolean(activeWorkout)}
                 key={day.name}
                 className={`workout-day-tab ${selectedDay === index ? 'is-selected' : ''} ${dayDone ? 'is-complete' : ''}`}
                 onClick={() => setSelectedDay(index)}
               >
                 <span className="workout-day-label">{WEEKDAYS[index]}</span>
+                <span className="workout-day-number">{date.getDate()}</span>
                 <span className="workout-day-marker">
-                  {dayDone ? <Check size={15} strokeWidth={2.5} /> : isToday ? <span className="workout-today-dot" /> : <span className="workout-day-empty" />}
+                  {dayDone ? <Check size={13} strokeWidth={2.5} /> : isToday ? <span className="workout-today-dot" /> : <span className="workout-day-empty" />}
                 </span>
               </button>
             );
           })}
         </div>
-        <p className="workout-week-hint"><span className="workout-today-dot" /> Today <span className="workout-hint-divider">·</span> Select a day to view its plan</p>
+        <p className="workout-week-hint"><span className="workout-today-dot" /> Today <span className="workout-hint-divider">·</span> Choose a day to view its plan</p>
       </div>
 
       <div className="workout-content-grid">
@@ -210,7 +326,7 @@ export default function Workout() {
                 <h2 className="workout-session-title">{workout.focus}</h2>
               </div>
               {!isRecoveryDay && (
-                <div className="workout-duration"><Clock3 size={15} /> 30 min</div>
+                <div className="workout-duration"><Clock3 size={15} /> About 30 min</div>
               )}
             </div>
 
@@ -233,10 +349,20 @@ export default function Workout() {
                     <span style={{ width: `${(completedExercises.length / workout.exercises.length) * 100}%` }} />
                   </div>
                 </div>
+                <details className="workout-session-details">
+                  <summary><Dumbbell size={15} /><span>Equipment & session details</span><ChevronDown size={15} /></summary>
+                  <div className="workout-session-details-content">
+                    <p><strong>Adjustable dumbbells</strong></p>
+                    <p>12 kg of total plates may become limiting for lower-body lifts. Prioritize good form and controlled single-leg variations; heavier resistance may eventually be needed.</p>
+                    <p>Rest 45–60 seconds between sets. If time is tight, reduce sets—never rush your technique or rest.</p>
+                  </div>
+                </details>
                 {workout.note && <div className="workout-session-note"><ShieldCheck size={17} />{workout.note}</div>}
                 <div className="workout-exercise-list">
                   {workout.exercises.map((exercise, index) => {
                     const isDone = completedExercises.includes(exercise.name);
+                    const exerciseId = `${selectedDay}:${exercise.name}`;
+                    const isExpanded = expandedExercise === exerciseId;
                     return (
                       <article key={exercise.name} className={`workout-exercise ${isDone ? 'is-done' : ''}`}>
                         <button
@@ -249,66 +375,94 @@ export default function Workout() {
                           {isDone && <Check size={16} strokeWidth={2.5} />}
                         </button>
                         <div className="workout-exercise-info">
-                          <div className="workout-exercise-heading">
-                            <span className="workout-exercise-number">{String(index + 1).padStart(2, '0')}</span>
-                            <h3 className={isDone ? 'is-done' : ''}>{exercise.name}</h3>
+                          <button
+                            type="button"
+                            className="workout-exercise-toggle"
+                            aria-expanded={isExpanded}
+                            aria-controls={`workout-exercise-${selectedDay}-${index}`}
+                            onClick={() => setExpandedExercise(isExpanded ? null : exerciseId)}
+                          >
+                            <span className="workout-exercise-copy">
+                              <span className="workout-exercise-heading">
+                                <span className="workout-exercise-number">{String(index + 1).padStart(2, '0')}</span>
+                                <span className={`workout-exercise-name ${isDone ? 'is-done' : ''}`}>{exercise.name}</span>
+                              </span>
+                              <span className="workout-exercise-meta">
+                                <span>{exercise.sets} sets</span><i />
+                                <span>{exercise.reps} reps</span>
+                                {exercise.load && <><i /><span>{exercise.load}</span></>}
+                              </span>
+                            </span>
+                            <ChevronDown size={16} className="workout-exercise-chevron" />
+                          </button>
+                          <div id={`workout-exercise-${selectedDay}-${index}`} className={`workout-exercise-details ${isExpanded ? 'is-expanded' : ''}`}>
+                            <div>
+                              <p>{exercise.tip || 'Keep each repetition controlled and rest 45–60 seconds between sets.'}</p>
+                            </div>
                           </div>
-                          <div className="workout-exercise-meta">
-                            <span>{exercise.sets} sets</span><i />
-                            <span>{exercise.reps} reps</span>
-                            {exercise.load && <><i /><span>{exercise.load}</span></>}
-                          </div>
-                          {exercise.tip && <p className="workout-exercise-tip">{exercise.tip}</p>}
                         </div>
                       </article>
                     );
                   })}
                 </div>
-                <p className="workout-session-footnote">Rest 45–60 seconds between sets. If time is tight, reduce sets—never rush your technique or rest.</p>
+                {finishedToday && <div className="workout-session-complete"><Sparkles size={16} /> Nicely done. You showed up for yourself.</div>}
+                <div className="workout-session-actions">
+                  {activeWorkout ? (
+                    <div className="workout-active-controls">
+                      <div className="workout-active-timer" aria-live="off"><Clock3 size={17} /><span>{formatElapsedTime(elapsedSeconds)}</span>{activeWorkout.isPaused && <small>Paused</small>}</div>
+                      <button type="button" className="workout-secondary-button" onClick={togglePause}>
+                        {activeWorkout.isPaused ? <Play size={15} /> : <Pause size={15} />}
+                        {activeWorkout.isPaused ? 'Resume' : 'Pause'}
+                      </button>
+                      <button type="button" className="workout-start-button" onClick={finishWorkout}>Finish workout</button>
+                    </div>
+                  ) : (
+                    <button type="button" className="workout-start-button" onClick={startWorkout}>
+                      <Play size={16} fill="currentColor" /> Start workout
+                    </button>
+                  )}
+                </div>
               </>
             )}
-          </section>
-
-          <section className="workout-routine-card dayflow-surface-card">
-            <div className="workout-section-heading">
-              <div><p className="dayflow-kicker">Make the most of 30 minutes</p><h2 className="workout-section-title">Your session flow</h2></div>
-              <Clock3 size={19} />
-            </div>
-            <div className="workout-routine-steps">
-              <div className="workout-routine-step"><span className="workout-routine-time">0–3 <small>MIN</small></span><div><h3>Warm up</h3><p>Shoulder circles, arm swings, hip mobility, and bodyweight squats.</p></div></div>
-              <div className="workout-routine-step"><span className="workout-routine-time">3–25 <small>MIN</small></span><div><h3>Strength work</h3><p>Follow today’s exercises. Rest 45–60 seconds between sets.</p></div></div>
-              <div className="workout-routine-step"><span className="workout-routine-time">25–30 <small>MIN</small></span><div><h3>Cool down</h3><p>Gentle stretches for the muscles you trained today.</p></div></div>
-            </div>
           </section>
         </main>
 
         <aside className="workout-side-column">
-          <section className="workout-guide-card dayflow-surface-card">
+          <section className="workout-progress-card dayflow-surface-card">
             <div className="workout-section-heading">
-              <div><p className="dayflow-kicker">Train smart</p><h2 className="workout-section-title">Progress over time</h2></div>
-              <Sparkles size={18} />
+              <div><p className="dayflow-kicker">A little, often</p><h2 className="workout-section-title">Progress over time</h2></div>
+              <Clock3 size={18} />
             </div>
-            <ul className="workout-guide-list">
-              <li><span>01</span><div><strong>Add repetitions</strong><p>Work toward the top of the listed rep range.</p></div></li>
-              <li><span>02</span><div><strong>Add weight</strong><p>Add a compatible plate when you can do so safely.</p></div></li>
-              <li><span>03</span><div><strong>Slow the lowering</strong><p>Take about 3 seconds to lower the weight.</p></div></li>
-              <li><span>04</span><div><strong>Keep progressing gradually</strong><p>Don’t increase reps and weight at the same time.</p></div></li>
-            </ul>
+            <p className="workout-chart-caption">Exercises checked off this week</p>
+            <div className="workout-chart-wrap">
+              <svg className="workout-progress-chart" viewBox="0 0 240 84" role="img" aria-label="Exercise completion for each day this week">
+                <line x1="15" y1="18" x2="225" y2="18" />
+                <line x1="15" y1="44" x2="225" y2="44" />
+                <line x1="15" y1="70" x2="225" y2="70" />
+                <path className="workout-chart-area" d={chartArea} />
+                <polyline className="workout-chart-line" points={chartPoints} />
+                {chartValues.map((value, index) => (
+                  <circle key={WEEKDAYS[index]} cx={15 + index * 35} cy={70 - Math.round(value * 52)} r="3" />
+                ))}
+              </svg>
+              <div className="workout-chart-days" aria-hidden="true">
+                {WEEKDAYS.map((day) => <span key={day}>{day}</span>)}
+              </div>
+            </div>
+            <div className="workout-stat-grid">
+              <div><strong>{completedWorkouts}<span> / 5</span></strong><small>Workouts done</small></div>
+              <div><strong>{workoutTimeLabel}</strong><small>Total workout time</small></div>
+            </div>
           </section>
 
           <section className="workout-recovery-card dayflow-surface-card">
             <p className="dayflow-kicker">Recovery & fueling</p>
-            <h2 className="workout-section-title">The work between workouts</h2>
-            <div className="workout-recovery-stat"><span>Protein</span><strong>110–120 g <small>/ day</small></strong></div>
-            <div className="workout-recovery-stat"><span>Sleep</span><strong>7–9 <small>hours</small></strong></div>
-            <div className="workout-recovery-stat"><span>Weight gain aim</span><strong>250–400 g <small>/ week</small></strong></div>
-            <p className="workout-calorie-note">A starting intake of about 2,600–2,700 kcal/day was suggested; adjust based on your weight trend.</p>
-            <div className="workout-medical-note"><ShieldCheck size={17} /><p>With a BMI around 16.7, consider a medical assessment before pursuing weight gain aggressively.</p></div>
-          </section>
-
-          <section className="workout-equipment-note">
-            <Dumbbell size={17} />
-            <p><strong>Equipment note</strong><br />12 kg of total plates may become limiting for lower-body lifts. Prioritize good form and controlled single-leg variations; heavier resistance may eventually be needed.</p>
+            <h2 className="workout-section-title">Care for the in-between</h2>
+            <div className="workout-recovery-prompts">
+              <div><Droplets size={17} /><span><strong>Hydration</strong><small>Keep water nearby</small></span></div>
+              <div><Utensils size={17} /><span><strong>Fuel</strong><small>Enjoy a balanced meal</small></span></div>
+              <div><Moon size={17} /><span><strong>Rest</strong><small>Make space to recover</small></span></div>
+            </div>
           </section>
         </aside>
       </div>
