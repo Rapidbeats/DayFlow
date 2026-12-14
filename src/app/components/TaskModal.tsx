@@ -153,6 +153,7 @@ export default function TaskModal({ isOpen, onClose, taskToEdit, initialTask, on
 
       const allTasks = getTasks();
       let updated: Task[];
+      let taskIdsToSync: string[];
 
       if (taskToEdit) {
         const updatedTask: Task = {
@@ -161,6 +162,7 @@ export default function TaskModal({ isOpen, onClose, taskToEdit, initialTask, on
           id: taskToEdit.id,
         };
         updated = allTasks.map((task) => (task.id === taskToEdit.id ? updatedTask : task));
+        taskIdsToSync = [taskToEdit.id];
       } else {
         const createdAt = Date.now();
         const primaryTask: Task = { ...baseTask, id: uid(), created: createdAt, done: false };
@@ -172,10 +174,11 @@ export default function TaskModal({ isOpen, onClose, taskToEdit, initialTask, on
           created: createdAt + index + 1,
         }));
         updated = [...allTasks, primaryTask, ...repeatedTasks];
+        taskIdsToSync = [primaryTask.id, ...repeatedTasks.map((task) => task.id)];
       }
 
       saveTasks(updated);
-      await syncTasks();
+      await syncTasks(taskIdsToSync);
 
       resetForm(null);
       onClose();

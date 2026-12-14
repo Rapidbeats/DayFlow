@@ -3,7 +3,7 @@ import { Task } from './supabase';
 
 export const TASK_COMPLETED_EVENT = 'dayflow:task-completed';
 
-export async function toggleTaskCompletion(taskId: string, syncTasks: () => Promise<void>) {
+export async function toggleTaskCompletion(taskId: string, syncTasks: (taskIds?: string[]) => Promise<void>) {
   const allTasks = getTasks();
   const existing = allTasks.find((task) => task.id === taskId);
   if (!existing) return null;
@@ -26,7 +26,7 @@ export async function toggleTaskCompletion(taskId: string, syncTasks: () => Prom
     );
   }
 
-  await syncTasks();
+  await syncTasks([taskId]);
 
   return { task: updatedTask, completed: nextDone };
 }

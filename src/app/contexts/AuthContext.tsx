@@ -9,7 +9,7 @@ interface AuthContextType {
   signIn: (email: string, password: string) => Promise<void>;
   signUp: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
-  syncTasks: () => Promise<void>;
+  syncTasks: (taskIds?: string[]) => Promise<void>;
   refreshTasks: () => Promise<void>;
   deleteTaskFromCloud: (taskId: string) => Promise<void>;
   deleteAllTasksFromCloud: () => Promise<void>;
@@ -117,52 +117,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await refreshTasksFromCloud(user.id);
   };
 
-  const syncTasks = async () => {
+  const syncTasks = async (taskIds?: string[]) => {
     if (!user) return;
 
     const localTasks = getCurrentTaskList();
+    const taskIdsToSync = taskIds ? new Set(taskIds) : null;
+    const tasksToSync = taskIdsToSync
+      ? localTasks.filter((task) => taskIdsToSync.has(task.id))
+      : localTasks;
 
-    for (const task of localTasks) {
-      await upsertTask(user.id, task);
+    if (tasksToSync.length > 0) {
+      const rows = tasksToSync.map((task) => mapTaskToRow(user.id, task));
+      const { error } = await supabase.from('tasks').upsert(rows, { onConflict: 'id' });
+      if (error) console.error('Upsert tasks error:', error);
     }
 
     setScopedCachedTasks(user.id, localTasks);
     await refreshTasksFromCloud(user.id);
-  };
-
-  const upsertTask = async (userId: string, task: Task) => {
-    const row = {
-      id: task.id,
-      user_id: userId,
-      name: task.name,
-      date: task.date,
-      time: task.time || null,
-      cat: task.cat,
-      dur: task.dur,
-      notes: task.notes || null,
-      done: task.done,
-      created: task.created,
-      repeat: task.repeat || null,
-      repeat_days: task.repeat_days || null,
-      repeat_end: task.repeat_end || null,
-      _sleep: task._sleep || false,
-      focus_enabled: task.focus_enabled || false,
-      focus_pattern: task.focus_pattern || '50-8',
-      focus_session_active: task.focus_session_active || false,
-      focus_segment_type: task.focus_segment_type || null,
-      focus_segment_index: task.focus_segment_index ?? 0,
-      focus_segment_started_at: task.focus_segment_started_at || null,
-      focus_segment_ends_at: task.focus_segment_ends_at || null,
-      focus_midpoint_played: task.focus_midpoint_played || false,
-      focus_paused: task.focus_paused || false,
-      focus_paused_remaining_sec: task.focus_paused_remaining_sec ?? null,
-      focus_snoozed_until: task.focus_snoozed_until || null,
-      focus_completed: task.focus_completed || false,
-      focus_updated_at: task.focus_updated_at || new Date().toISOString(),
-    };
-
-    const { error } = await supabase.from('tasks').upsert(row, { onConflict: 'id' });
-    if (error) console.error('Upsert task error:', error);
   };
 
   const deleteTaskFromCloud = async (taskId: string) => {
@@ -230,6 +201,38 @@ function mapRowToTask(row: any): Task {
     focus_snoozed_until: row.focus_snoozed_until || undefined,
     focus_completed: row.focus_completed || false,
     focus_updated_at: row.focus_updated_at || undefined,
+  };
+}
+
+function mapTaskToRow(userId: string, task: Task) {
+  return {
+    id: task.id,
+    user_id: userId,
+    name: task.name,
+    date: task.date,
+    time: task.time || null,
+    cat: task.cat,
+    dur: task.dur,
+    notes: task.notes || null,
+    done: task.done,
+    created: task.created,
+    repeat: task.repeat || null,
+    repeat_days: task.repeat_days || null,
+    repeat_end: task.repeat_end || null,
+    _sleep: task._sleep || false,
+    focus_enabled: task.focus_enabled || false,
+    focus_pattern: task.focus_pattern || '50-8',
+    focus_session_active: task.focus_session_active || false,
+    focus_segment_type: task.focus_segment_type || null,
+    focus_segment_index: task.focus_segment_index ?? 0,
+    focus_segment_started_at: task.focus_segment_started_at || null,
+    focus_segment_ends_at: task.focus_segment_ends_at || null,
+    focus_midpoint_played: task.focus_midpoint_played || false,
+    focus_paused: task.focus_paused || false,
+    focus_paused_remaining_sec: task.focus_paused_remaining_sec ?? null,
+    focus_snoozed_until: task.focus_snoozed_until || null,
+    focus_completed: task.focus_completed || false,
+    focus_updated_at: task.focus_updated_at || new Date().toISOString(),
   };
 }
 
