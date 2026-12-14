@@ -54,6 +54,7 @@ import {
 import { useAuth } from '../contexts/AuthContext';
 import { getTheme, getThemeOverlayUrl } from '../lib/themes';
 import { triggerCelebration } from '../components/CelebrationLayer';
+import FocusProgressVisual from '../components/FocusProgressVisual';
 
 type AlertState =
   | { type: 'midpoint'; visible: boolean }
@@ -771,6 +772,11 @@ export default function FocusMode() {
               </div>
             </div>
           )}
+          <FocusProgressVisual
+            theme={theme}
+            progressPercent={runtimeProgressPct}
+            paused={session.paused}
+          />
         </motion.section>
 
         <motion.aside className="flex flex-col gap-4" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.8, delay: 0.46 }}>
